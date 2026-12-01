@@ -13,6 +13,9 @@
       <UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD01}</UniqueIdentifier>
       <Extensions>rc;ico;cur;bmp;dlg;rc2;rct;bin;rgs;gif;jpg;jpeg;jpe;resx;tiff;tif;png;wav;mfcribbon-ms</Extensions>
     </Filter>
+    <Filter Include="GAS">
+      <UniqueIdentifier>{6829b26e-18bd-43d5-9f69-98941847ab1b}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="DiamondRush.cpp">
@@ -56,5 +59,22 @@
     <ClInclude Include="Puntajes.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="Benchmark.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="RenderGas.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\..\..\..\..\OneDrive\Documents\Arqui\Diamond_Rush\DiamondRush\DiamondRush\GAS\Render_equ.inc">
+      <Filter>GAS</Filter>
+    </None>
+    <None Include="..\..\..\..\..\..\OneDrive\Documents\Arqui\Diamond_Rush\DiamondRush\DiamondRush\GAS\Render_funciones.s">
+      <Filter>GAS</Filter>
+    </None>
+    <None Include="..\..\..\..\..\..\OneDrive\Documents\Arqui\Diamond_Rush\DiamondRush\DiamondRush\GAS\Render_tablas.s">
+      <Filter>GAS</Filter>
+    </None>
   </ItemGroup>
 </Project>

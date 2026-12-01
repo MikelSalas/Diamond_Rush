@@ -36,3 +36,17 @@ const string WALL_TL = "╔";
 const string WALL_TR = "╗";
 const string WALL_BL = "╚";
 const string WALL_BR = "╝";
+
+//CONSTANTES DE CONFIGURACIÓN
+//Previamente en Fisica.h
+const int ticksPorSegundo = 25; // Velocidad del bucle del juego 
+const int ticksInvulnerable = ticksPorSegundo / 2; // Duración de la invulnerabilidad tras recibir daño
+const int contactoDolor = 10; //Daño que resta tocar a un enemigo
+const int danoRoca = 20;      // Daño que resta que te caiga una roca encima
+const int puntosGema = 10;   // Puntos que se suman al recoger un diamante/gema
+const int maxEnemigos = 16;               // Número máximo de enemigos permitidos en simultáneo
+const int alcanceLatigo = 3;    // Casillas máximas que alcanza el látigo
+const int alcanceLatigoVertical = 2; // Así en vertical es más corto
+const int ticksLatigo = 4;      // Cuántos ticks se ve el látigo en pantalla
+const int cooldownLatigo = 8;   // Ticks de espera entre un latigazo y otro
+const int ticksPorPasoTira = 2;   // Ticks que tarda la piedra en avanzar una casilla al ser jalada

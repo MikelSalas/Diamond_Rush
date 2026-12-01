@@ -153,8 +153,14 @@
     <ClInclude Include="Pantallas.h" />
     <ClInclude Include="Puntajes.h" />
     <ClInclude Include="Render.h" />
+    <ClInclude Include="RenderGas.h" />
     <ClInclude Include="Terminal.h" />
     <ClInclude Include="Tipos.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\..\..\..\..\OneDrive\Documents\Arqui\Diamond_Rush\DiamondRush\DiamondRush\GAS\Render_equ.inc" />
+    <None Include="..\..\..\..\..\..\OneDrive\Documents\Arqui\Diamond_Rush\DiamondRush\DiamondRush\GAS\Render_funciones.s" />
+    <None Include="..\..\..\..\..\..\OneDrive\Documents\Arqui\Diamond_Rush\DiamondRush\DiamondRush\GAS\Render_tablas.s" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

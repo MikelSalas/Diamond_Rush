@@ -58,15 +58,6 @@ public:
 		int restante = LIMITE_TIEMPO - static_cast<int>(transcurrido);
 		return (restante > 0) ? restante : 0;
 	}
-	std::string formatTime() {
-		int totalSegundos = timeLeft();
-		int min = totalSegundos / 60;
-		int segundos = totalSegundos % 60;
-
-		std::stringstream ss;
-		ss << std::setfill('0') << std::setw(1) << min << ":" << std::setfill('0') << std::setw(2) << segundos;
-		return ss.str();
-	}
 	bool perder() {
 		return timeLeft() <= 0 || vida < 0;
 	}

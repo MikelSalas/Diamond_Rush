@@ -22,7 +22,7 @@ using namespace std;
 using namespace std::chrono;
 
 const int TOTAL_NIVELES = 3;
-const bool MODO_DEV = true;   // true = teclas 1, 2 y 3 saltan de nivel; PONERLO en false antes de entregar
+const bool MODO_DEV = false;   // true = teclas 1, 2 y 3 saltan de nivel; PONERLO en false antes de entregar
 
 int main() {
 #ifdef _WIN32

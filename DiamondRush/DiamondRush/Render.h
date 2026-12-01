@@ -4,7 +4,7 @@
 #include "Matrix.h"
 #include "Constantes.h"
 #include "Tipos.h"
-#include "Fisica.h"
+//Quité el include de Fisica.h (se pasó a constantes.h)
 
 using std::string;
 using std::cout;
