@@ -312,3 +312,549 @@ esc_prefix: .ascii "\x1b["
 semi_char: .ascii ";"
 end_h_char: .ascii "H"
 .balign 4
+
+.global render_diferencial
+.type render_diferencial, %function
+@r0 = puntero EstadoRender, cada final_buf y previo_buf = 2 bytes
+@bits [7:0] son indice en tabla de glifos
+@bits [15:0] = indice en tabla de colores
+@cada entrada de las tablas son 8 bytes
+
+render_diferencial:
+    push{r4-r11, ;r}
+    sub sp, sp, #16                 @[sp] = arg5, [sp, #4] = glyph_index
+                                    @[sp, #8] = color_indx
+    mov r4, r0 @r4 = st, r5 = dst, r6 = len actual, r7 = cap
+    ldr r5, [r4, #OFF_SALIDA]
+    ldr r6, [r4, #OFF_LEN_SALIDA]
+    ldr r7, [r4, #OFF_CAP_SALIDA]
+
+    @El panel lateral si esta pendiente
+    ldrb r0, [r4, #OFF_PANEL_PENDIENTE]
+    cmp r0, #0
+    beq panel_listo
+
+    @sincronizar len en st antes de llamar a la rutina del panel y luego recuperar el nuevo len
+    str r6, [r4, #OFF_LEN_SALIDA]
+    mov r0, r4
+    bl render_panel_lateral
+    ldr r6, [r4, #OFF_LEN_SALIDA]
+
+    mov r0, #0
+    strb r0, [r4, #OFF_PANEL_PENDIENTE]
+
+panel_listo:
+    add r8, r4, #OFF_FINAL_BUF
+    add r9, r4, #OFF_PREVIO_BUF
+
+    mov r10, #0 @r10 = indice lineal
+    mov r11, #TOTAL_CELLS
+
+diff_loop:
+    cmp r10, r11
+    bge diff_done
+
+    ldrh r0, [r8, r10, lsl #1] @celda actual
+    ldrh r1, [r9, r10, lsl #1] @celda previa
+
+    cmp r0, r1
+    beq diff_next
+    @Update el previo_buff con la celda nueva
+    strh r0, [r9, r10, lsl#1]
+    
+    @separa glyph_ind y color_ind en el marco local
+    and r2, r0, #0xFF
+    lsr r3, r0, #8
+    and r3, r3, #0xFF
+    str r2, [sp, #4]
+    str r3, [sp, #8]
+
+    @fila_ansi = (idx / MAP_WIDTH) + 1 + Margen_sup
+    @col_ansi = (idx % Map_width) + 1 + margen_izq
+    mov r0, #MAP_WIDTH
+    udiv r1, r10, r0 @r1 = fila
+    mls r2, r1, r0, r10 @r2 = col
+
+    add r3, r1, #(1+ MARGEN_SUP) @r3 = fila ANSI, r0 = colANSI, [sp] = 5.o arg de irA
+    add r0, r2, #(1 + MARGEN_IZQ)
+    str r0, [sp]
+
+    mov r0, r5
+    mov r1, r6
+    mov r2, r7
+    bl irA
+    mov r6, r0 @len post irA
+
+    @ 2) anexar color de la celda, con tabla_colores + color_ind*8
+    ldr r12, [sp, #8]
+    ldr r1, =tabla_colores
+    add r1, r1, r12, lsl #3
+    ldr r3, [r1] @src = ptr color
+    ldr r0, [r1, #4] @srcLen = len color
+    str r0, [sp]
+
+    mov r0, r5
+    mov r1, r6
+    mov r2, r7
+    bl anexar
+    mov r6, r0
+
+    @3) Anexar el glifo: tabla_glifos + glyph_idx*8
+
+    ldr r12, [sp, #4]
+    ldr r1, =tabla_glifos
+    add r1, r1, r12, lsl #3
+    ldr r3, [r1]
+    ldr r0, [r1, #4]
+    str r0, [sp]
+
+    mov r0, r5
+    mov r1, r6
+    mov r2, r7
+    bl anexar
+    mov r6, r0 @len tras glifo
+
+    @4) anexar COLOR_RESET: tabla_colores + color_reset*8
+    ldr r1, =tabla_colores
+    add r1, r1, #(COLOR_RESET*8)
+    ldr r3, [r1]    @src = ptr reset
+    ldr r0, [r1, #4]    @srcLen = len reset
+    str r0, [sp]
+
+    mov r0, r5
+    mov r1, r6
+    mov r2, r7
+    bl anexar
+    mov r6, r0 @len tras reset
+
+diff_next:
+    add r10, r10, #1
+    b diff_loop
+
+diff_done:
+    str r6, [r4, #OFF_LEN_SALIDA]
+    add sp, sp, #16
+    pop {r4-r11, lr}
+    bx lr
+
+.equ PANEL_COL, (MARGEN_IZQ + MAP_WIDTH + 4)
+.equ SPRITE_W, 9
+.equ SPRITE_H, 14
+
+.global render_panel_lateral
+.type render_panel_lateral
+
+render_panel_lateral:
+    push {r4-r11, lr}
+    sub sp, sp, #16 @[sp] = arg5 para irA/anexaar, [sp, #4-#12] = locales
+
+    mov r4, r0  @r4 = st, r5 = dst, r6 = len, r7 = cap
+    ldr r5, [r4, #OFF_SALIDA]
+    ldr r6, [r4, #OFF_LEN_SALIDA]
+    ldr r7, [r4, #OFF_CAP_SALIDA]
+
+    @fila logica f = 1
+    mov r8, #1 @r8  = fila logica actual (f)
+
+    @Titulo de controles
+    add r3, r8, #MARGEN_SUP
+    add r8, r8, #1
+    mov r0, #PANEL_COL
+    str r0, [sp]
+    mov r0, r5
+    mov r1, r6
+    mov r2, r7
+    bl irA
+    mov r6, r0
+
+    ldr r3, =p_col_titulo
+    ldr r0, =p_col_titulo_len
+    ldr r0, [r0]
+    str r0, [sp]
+    mov r0, r5
+    mov r1, r6
+    mov r2, r7
+    bl anexar
+    mov r6, r0
+
+    ldr r3, =p_txt_controles
+    ldr r0, =p_txt_controles_len
+    ldr r0, [r0]
+    str r0, [sp]
+    mov r0, r5
+    mov r1, r6
+    mov r2, r7
+    bl anexar
+    mov r6, r0
+
+    ldr r1, =table_colores
+    add r1, r1, #(COLOR_RESET * 8)
+    ldr r3, [r1]
+    ldr r0, [r1, #4]
+    str r0, [sp]
+    mov r0, r5
+    mov r1, r6
+    mov r2, r7
+    bl anexar
+    mov r6, r0
+
+    @lineas de controles
+    ldr r9, =lista_controles
+    mov r10, #0
+
+bucle_controles:
+    cmp r10, #5
+    bge fin_controles
+
+    add r3, r8, #MARGEN_SUP
+    add r8, r8 #1
+    mov r0, #PANEL_COL
+    str r0, [sp]
+    mov r0, r5
+    mov r1, r6
+    mov r2, r7
+    bl irA
+    mov r6, r0
+
+    @color tecla
+    ldr r3, =p_col_tecla
+    ldr r0, =p_col_tecla_len
+    ldr r0, [r0]
+    str r0, [sp]
+    mov r0, r5
+    mov r1, r6
+    mov r2, r7
+    bl anexar
+    mov r6, r0
+
+    @texto tecla
+    ldr r3, [r9, #0]
+    ldr r0, [r9, #4]
+    ldr r0, [r0]
+    str r0, [sp]
+    mov r0, r5
+    mov r1, r6
+    mov r2, r7
+    bl anexar
+    mov r6, r0
+
+    @reset ANSI
+    ldr r1, =table_colores
+    add r1, r1, #(COLOR_RESET * 8)
+    ldr r3, [r1]
+    ldr r0, [r1, #4]
+    dtr r0, [sp]
+    mov r0, r5
+    mov r1, r6
+    mov r2, r7
+    bl anexar
+    mov r6, r0
+
+    @texto descriptivo
+    ldr r3, [r9, #8]
+    ldr r0, [r9, #12]
+    ldr r0, [r0]
+    str r0, [sp]
+    mor r0, r5
+    mov r1, r6
+    mov r2, r7
+    bl anexar
+    mov r6, r0
+
+    add r9, r9, #16
+    add r10, r10, #1
+    b bucle_controles
+
+
+fin_controles:
+    add r8, r8, #1
+
+    add r3, r8, #MARGEN_SUP
+    add r8, r8, #1
+    mov r0, #PANEL_COL
+    str r0, [sp]
+    mov r0, r5
+    mov r1, r6
+    mov r2, r7
+    bl irA
+    mov r6, r0
+
+    ldr r3, =p_col_titulo
+    ldr r0, =p_col_titulo_len
+    ldr r0, [r0]
+    str r9, [sp]
+    mov r0, r5
+    mov r1, r6
+    mov r2, r7
+    bl anexar
+    mov r6, r0
+
+    ldr r3, =p_txt_puntos
+    ldr r0, =p_txt_puntos_len
+    ldr r0, [r0]
+    str r9, [sp]
+    mov r0, r5
+    mov r1, r6
+    mov r2, r7
+    bl anexar
+    mov r6, r0
+
+    ldr r1, =tabla_colores
+    add r1, r1, #(COLOR_RESET * 8)
+    ldr r3, [r1]
+    ldr r0, [r1, #4]
+    str r0, [sp]
+    mov r0, r5
+    mov r1, r6
+    mov r2, r7
+    bl anexar
+    mov r6, r0
+
+    @linea de puntos
+    add r3, r8, #MARGEN_SUP
+    add r8, r8, #1
+    mov r0, #PANEL_COL
+    str r0, [sp]
+    mov r0, r5
+    mov r1, r6
+    mov r2, r7
+    bl irA
+    mov r6, r0
+
+    ldr r3, =p_col_gema
+    ldr r0, =p_col_gema_len
+    ldr r0, [r0]
+    str r0, [sp]
+    mov r0, r5
+    mov r1, r6
+    mov r2, r7
+    bl anexar
+    mov r6, r0
+
+    ldr r3, =p_sym_gema
+    ldr r0, =p_sym_gema_len
+    ldr r0, [r0]
+    str r0, [sp]
+    mov r0, r5
+    mov r1, r6
+    mov r2, r7
+    bl anexar
+    mov r6, r0
+
+    ldr r1, =tabla_colores
+    add r1, r1, #(COLOR_RESET * 8)
+    ldr r3, [r1]
+    ldr r0, [r1, #4]
+    str r0, [sp]
+    mov r0, r5
+    mov r1, r6
+    mov r2, r7
+    bl anexar
+    mov r6, r0
+
+    ldr r3, =p_txt_eq_mas
+    ldr r0, =p_txt_eq_mas_len
+    ldr r0, [r0]
+    str r0, [sp]
+    mov r0, r5
+    mov r1, r6
+    mov r2, r7
+    bl anexar
+    mov r6, r0
+
+    add r0, sp, #4
+    ldr r1, =puntosGema
+    ldr r1, [r1]
+    bl numeroATexto
+    str r0, [sp]
+    add r3, sp, #4
+    mov r0, r5
+    mov r1, r6
+    mov r2, r7
+    bl anexar
+    mov r6, r0
+
+    ldr r3, =p_txt_pts_suf
+    ldr r0, =p_txt_pts_suf_len
+    ldr r0, [r0]
+    str r0, [sp]
+    mov r0, r5
+    mov r1, r6
+    mov r2, r7
+    bl anexar
+    mov r6, r0
+
+    @linea 2
+    add r3, r8, #MARGEN_SUP
+    add r8, r8, #1
+    mov r0, #PANEL_COL
+    str r0, [sp]
+    mov r0, r5
+    mov r1, r6
+    mov r2, r7
+    bl irA
+    mov r6, r0
+
+    ldr r3, =p_txt_elim_ene
+    ldr r0, =p_txt_elim_ene_len
+    ldr r0, [r0]
+    str r0, [sp]
+    mov r0, r5
+    mov r1, r6
+    mov r2, r7
+    bl anexar
+    mov r6, r0
+
+    add r0, sp, #4
+    ldr r1, =puntosEnemigo
+    ldr r1, [r1]
+    bl numeroATexto
+    str r0, [sp]
+    add r3, sp, #4
+    mov r0, r5
+    mov r1, r6
+    mov r2, r7
+    bl anexar
+    mov r6, r0
+
+    ldr r3, =p_txt_pts_suf
+    ldr r0, =p_txt_pts_suf_len
+    ldr r0, [r0]
+    str r0, [sp]
+    mov r0, r5
+    mov r1, r6
+    mov r2, r7
+    bl anexar
+    mov r6, r0
+
+    @linea 3
+    add r3, r8, #MARGEN_SUP
+    add r8, r8, #1
+    mov r0, #PANEL_COL
+    str r0, [sp]
+    mov r0, r5
+    mov r1, r6
+    mov r2, r7
+    bl irA
+    mov r6, r0
+
+    ldr r3, =p_txt_tiempo_pts
+    ldr r0, =p_txt_tiempo_pts_len
+    ldr r0, [r0]
+    str r0, [sp]
+    mov r0, r5
+    mov r1, r6
+    mov r2, r7
+    bl anexar
+    mov r6, r0
+    add r8, r8, #1
+
+    mov r9, #0 @fila del spirte
+sprite_fila_loop:
+    cmp r9, #SPRITE_H
+    bge fin_panel
+
+    add r3, r8, r9
+    add r3, r3, #MARGEN_SUP
+    mov r0, #PANEL_COL
+    str r0, [sp]
+    mov r0, r5
+    mov r1, r6
+    mov r2, r7
+    bl irA
+    mov r6, r0
+
+    @Sangria
+    ldr r3, =p_sangria
+    ldr r0, =p_sangria_len
+    ldr r0, [r0]
+    str r0, [sp]
+    mov r0, r5
+    mov r1, r6
+    mov r2, r7
+    bl anexar
+    mov r6, r0
+
+    ldr r11, =sprite_explorador
+    add r11, r11, r9, lsl #3
+    ldr r11, [r11]
+    mov r10, #0
+
+spirte_col_loop:
+    cmp r10, #SPRITE_W
+    bge sprite_col_done
+
+    ldrb r0, [r11, r10]
+    cmo r0, #'.'
+    beq pixel_vacio
+
+    ldr r1, =mapa_colores_sprite
+buscar_color_loop:
+    ldrb r2, [r1]
+    cmp r2, #0
+    beq pixel_siguiente
+    cmp r2, r0
+    beq color_encontrado
+    add r1, r1, #12
+    b buscar_color_loop
+    
+color_encontrado:  
+    ldr r3, [r1, #4]
+    ldr r0, [r1, #8]
+    str r0, [sp]
+    mov r0, r5
+    mov r1, r6
+    mov r2, r7
+    bl anexar
+    mov r6, r0
+
+    @anexar los cuadritos
+    ldr r3, =p_bloque_doble
+    ldr r0, =p_bloque_doble_len
+    ldr r0, [r0]
+    str r0, [sp]
+    mov r0, r5
+    mov r1, r6
+    mov r2, r7
+    bl anexar
+    mov r6, r0
+
+    @reset ANSI
+    ldr r1, =tabla_colores
+    add r1, r1, #(COLOR_RESET * 8)
+    ldr r3, [r1]
+    ldr r0, [r1, #4]
+    str r0, [sp]
+    mov r0, r5
+    mov r1, r6
+    mov r2, r7
+    bl anexar
+    mov r6, r0
+    b pixel_siguiente
+
+pixel_vacio:
+    ldr r3, =p_dos_espacios
+    ldr r0, =p_dos_espacios_len
+    ldr r0, [r0]
+    str r0, [sp]
+    mov r0, r5
+    mov r1, r6
+    mov r2, r7
+    bl anexar
+    mov r6, r0
+
+pixel_siguiente:
+    add r10, r10, #1
+    b spirte_col_loop
+
+sprite_col_done:
+    add r9, r9, #1
+    b sprite_fila_loop
+
+fin_panel:
+    str r6, [r4, #OFF_LEN_SALIDA]
+    add sp, sp, #16
+    pop {r4-r11, lr}
+    bx lr
+
+

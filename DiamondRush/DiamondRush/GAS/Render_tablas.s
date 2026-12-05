@@ -184,3 +184,191 @@ c_whip_len = . - c_whip
 c_heart_lost:.ascii "\x1b[38;5;240m"
 c_heart_lost_len = . - c_heart_lost
 .balign 4
+
+@panel lateral y explorador
+.section .rodata
+.balign 4
+
+.global p_col_titulo, p_col_titulo_len
+.global p_col_tecla, p_col_tecla_len
+.global p_col_gema, p_col_gema_len
+.global p_txt_controles, p_txt_controles_len
+.global lista_controles
+.global p_txt_puntos, p_txt_puntos_len
+.global p_sym_gema, p_sym_gema_len
+.global p_txt_eq_mas, p_txt_eq_mas_len
+.global p_txt_pts_suf, p_txt_pts_suf_len
+.global p_txt_elim_ene, p_txt_elim_ene_len
+.global p_txt_tiempo_pts, p_txt_tiempo_pts_len
+.global p_sangria, p_sangria_len
+.global p_dos_espacios, p_dos_espacios_len
+.global p_bloque_doble, p_bloque_doble_len
+.global sprite_explorador
+.global mapa_colores_sprite
+
+p_col_titulo:   .ascii "\x1b[1m\x1b[96m"
+.balign 4
+p_col_titulo_len:   .word 9
+
+p_col_tecla:    .ascii "\x1b[93m"
+.balign 4
+p_col_tecla_len:    .word 5
+
+p_col_gema: .ascii "\x1b[95m"
+.balign 4
+p_col_gema_len: .word 5
+
+p_txt_controles: .ascii "CONTROLES"
+.balign 4
+p_txt_controles_len: .word 9
+
+t_k1: .ascii "WASD / FLECHAS"
+.balign 4
+t_k1_len:   .word 14
+t_d1:   .ascii "    MOVER"
+.balign 4
+t_d1_len:   .word 7
+
+t_k2: .ascii "E"
+.balign 4
+t_k2_len:   .word 1
+t_d1: .ascii "      LATIGO"
+.balign 4
+t_d2_len:   .word 21
+t_k3:   .ascii "p"
+.balign 4
+t_k3_len:   .word 1
+t_d3:   .ascii "        PAUSA"
+.balign 4
+t_d3_len:   .word 20
+
+t_k4: .ascii "R"
+.balign 4
+t_k4_len: .word 1
+t_d4: .ascii "          REINICIAR NIVEL"
+.balign 4
+t_d4_len:   .word 30
+
+t_k5: .ascii "ESC"
+.balign 4
+t_k5_len:   .word 3
+t_d5:   .ascii "        SALIR"
+.balign 4
+t_d5_len:   .word 18
+
+lista_controles:
+    .word t_k1, t_k1_len, t_d1, t_d1_len
+    .word t_k2, t_k2_len, t_d2, t_d2_len
+    .word t_k3, t_k3_len, t_d3, t_d3_len
+    .word t_k4, t_k4_len, t_d4, t_d4_len
+    .word t_k5, t_k5_len, t_d5, t_d5_len
+
+p_txt_puntos:   .ascii "PUNTOS"
+.balign 4
+p_txt_puntos_len: .word 6
+
+p_sym_gema: .ascii "◆"
+p_sym_gema_len_val = . - p_sym_gema
+.balign 4
+p_sym_gema_len: .word p_sym)p_sym_gema_len_val
+
+p_txt_eq_mas:   .ascii " = +"
+.balign 4
+p_txt_eq_mas_len: .word 4
+
+pr_txt_pts_suf: .ascii " PUNTOS"
+.balign 4
+p_txt_pts_suf_len:  .word 7
+
+p_txt_elim_ene: .ascii "ELIMINAR ENEMIGO = +"
+.balign 4
+p_txt_tiempo_pts: .ascii "TIEMPO SOBRANTE = +5 pts/seg"
+.balign 4
+p_txt_tiempo_pts_len: .word 28
+
+p_sangria:  .ascii "        "
+.balign 4
+p_sangria_len:  .word 6
+
+p_dos_espacios: .ascii "    "
+.balign 4
+p_dos_espacios_len: .word 2
+
+p_bloque_doble: .ascii "██"
+p_bloque_doble_len_val = . - p_bloque_doble
+.balign 4
+p_bloque_doble_len: .word p_bloque_doble_len_val
+
+@Filas del sprite
+sp_r0: .ascii "..rRRRr.."
+sp_r1: .ascii ".rRRRRRr."
+sp_r2: .ascii "rRRRRRRRr"
+sp_r3: .ascii "rRRRRRRRr"
+sp_r4: .ascii ".rRRRRRr."
+sp_r5: .ascii ".SrrrrrS."
+sp_r6: .ascii ".YHHHHHY."
+sp_r7: .ascii ".YhhhhhY."
+sp_r8: .ascii ".YHHHHHY."
+sp_r9: .ascii ".YSESESY."
+sp_r10: .ascii ".YSSSSSY."
+sp_r11: .ascii ".YYBBBYY"
+sp_r12: .ascii "..YYYYY.."
+sp_r13: .ascii "..KK.KK.."
+.balign 4
+
+sprite_explorador:
+    .word sp_r0, 9
+    .word sp_r1, 9
+    .word sp_r2, 9
+    .word sp_r3, 9
+    .word sp_r4, 9
+    .word sp_r5, 9
+    .word sp_r6, 9
+    .word sp_r7, 9
+    .word sp_r8, 9
+    .word sp_r9, 9
+    .word sp_r10, 9
+    .word sp_r11, 9
+    .word sp_r12, 9
+    .word sp_r13, 9
+
+c_px_H: .ascii "\x1b[38;5;94m"
+c_px_H_len = . - c_px_H
+c_px_h: .ascii "\x1b[38;5;130m"
+c_px_h_len = . - c_px_h
+c_px_S: .ascii "\x1b[38;5;180m"
+c_px_S_len = . - c_px_S
+c_px_E: .ascii "\x1b[38;5;232m"
+c_px_E_len = . - c_px_E
+c_px_Y: .ascii "\x1b[38;5;178m"
+c_px_Y_len = . - c_px_Y
+c_px_B: .ascii "\x1b[38;5;94m"
+c_px_B_len = . - c_px_B
+c_px_K: .ascii "\x1b[38;5;240m"
+c_px_K_len = . - c_px_K
+c_px_R: .ascii "\x1b[38;5;245m"
+c_px_R_len = . - c_px_R
+c_px_r: .ascii "\x1b[38;5;240m"
+c_px_r_len = . - c_px_r
+.balign 4
+
+mapa_colores_sprite:
+    .byte 'H', 0, 0, 0
+    .word c_px_H, c_px_H_len
+    .byte 'h', 0, 0, 0
+    .word c_px_h, c_px_h_len
+    .byte 'S', 0, 0, 0
+    .word c_px_S, c_px_S_len
+    .byte 'E', 0, 0, 0
+    .word c_px_E, c_px_E_len
+    .byte 'Y', 0, 0, 0
+    .word c_px_Y, c_px_Y_len
+    .byte 'B', 0, 0, 0
+    .word c_px_B, c_px_B_len
+    .byte 'K', 0, 0, 0
+    .word c_px_K, c_px_K_len
+    .byte 'R', 0, 0, 0
+    .word c_px_R, c_px_R_len
+    .byte 'r', 0, 0, 0
+    .word c_px_r, c_px_r_len
+    .byte 0, 0, 0, 0
