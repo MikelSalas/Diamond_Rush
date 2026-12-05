@@ -225,36 +225,41 @@ p_txt_controles_len: .word 9
 t_k1: .ascii "WASD / FLECHAS"
 .balign 4
 t_k1_len:   .word 14
-t_d1:   .ascii "    MOVER"
+t_d1:   .ascii "  MOVER"                       @descripcion alineada a la columna 16, igual que Render.h
+t_d1_len_val = . - t_d1                        @largo calculado del texto
 .balign 4
-t_d1_len:   .word 7
+t_d1_len:   .word t_d1_len_val
 
 t_k2: .ascii "E"
 .balign 4
 t_k2_len:   .word 1
-t_d1: .ascii "      LATIGO"
+t_d2: .ascii "               LATIGO"           @estaba repetida como t_d1, ahora t_d2 y alineada
+t_d2_len_val = . - t_d2                        @largo calculado del texto
 .balign 4
-t_d2_len:   .word 21
-t_k3:   .ascii "p"
+t_d2_len:   .word t_d2_len_val
+t_k3:   .ascii "P"                           @mayuscula como en Render.h
 .balign 4
 t_k3_len:   .word 1
-t_d3:   .ascii "        PAUSA"
+t_d3:   .ascii "               PAUSA"            @descripcion alineada a la columna 16
+t_d3_len_val = . - t_d3                        @largo calculado del texto
 .balign 4
-t_d3_len:   .word 20
+t_d3_len:   .word t_d3_len_val
 
 t_k4: .ascii "R"
 .balign 4
 t_k4_len: .word 1
-t_d4: .ascii "          REINICIAR NIVEL"
+t_d4: .ascii "               REINICIAR NIVEL"  @descripcion alineada a la columna 16
+t_d4_len_val = . - t_d4                        @largo calculado del texto
 .balign 4
-t_d4_len:   .word 30
+t_d4_len:   .word t_d4_len_val
 
 t_k5: .ascii "ESC"
 .balign 4
 t_k5_len:   .word 3
-t_d5:   .ascii "        SALIR"
+t_d5:   .ascii "             SALIR"             @descripcion alineada a la columna 16
+t_d5_len_val = . - t_d5                        @largo calculado del texto
 .balign 4
-t_d5_len:   .word 18
+t_d5_len:   .word t_d5_len_val
 
 lista_controles:
     .word t_k1, t_k1_len, t_d1, t_d1_len
@@ -270,18 +275,19 @@ p_txt_puntos_len: .word 6
 p_sym_gema: .ascii "◆"
 p_sym_gema_len_val = . - p_sym_gema
 .balign 4
-p_sym_gema_len: .word p_sym)p_sym_gema_len_val
+p_sym_gema_len: .word p_sym_gema_len_val      
 
 p_txt_eq_mas:   .ascii " = +"
 .balign 4
 p_txt_eq_mas_len: .word 4
 
-pr_txt_pts_suf: .ascii " PUNTOS"
+p_txt_pts_suf: .ascii " PUNTOS"               
 .balign 4
 p_txt_pts_suf_len:  .word 7
 
 p_txt_elim_ene: .ascii "ELIMINAR ENEMIGO = +"
 .balign 4
+p_txt_elim_ene_len: .word 20                  
 p_txt_tiempo_pts: .ascii "TIEMPO SOBRANTE = +5 pts/seg"
 .balign 4
 p_txt_tiempo_pts_len: .word 28
@@ -311,7 +317,7 @@ sp_r7: .ascii ".YhhhhhY."
 sp_r8: .ascii ".YHHHHHY."
 sp_r9: .ascii ".YSESESY."
 sp_r10: .ascii ".YSSSSSY."
-sp_r11: .ascii ".YYBBBYY"
+sp_r11: .ascii ".YYBBBYY."      @faltaba el noveno caracter
 sp_r12: .ascii "..YYYYY.."
 sp_r13: .ascii "..KK.KK.."
 .balign 4

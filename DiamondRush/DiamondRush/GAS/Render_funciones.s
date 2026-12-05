@@ -116,7 +116,8 @@ fill_loop:
     bge fill_done
 
     @guardar el valor de r3 a la celda (cada celda contiene 2 bytes, preguntar a Tony si es necesario)
-    strh r3, [r2, r12, lsl #1]
+    add r0, r2, r12, lsl #1                 @r0 = dirección de previoBuf[r12] (r2 + r12*2)
+    strh r3, [r0]                           @Escribe el valor inválido en esa celda
 
     @inc a r12 y repetir
     add r12, r12, #1
@@ -234,7 +235,7 @@ irA: @funcion MUY IMPORTANTE, Construye el codigo ansi
     ldr r4, [sp, #56] @saca el valor de col del stack
     mov r5, r0  @dst
     mov r6, r1  @len
-    mov r7, r2, @cap
+    mov r7, r2 @cap
     mov r8, r3  @row
 
     @llamada para hacer append "\x1b[" (inicio del codigo ansi)
@@ -313,6 +314,131 @@ semi_char: .ascii ";"
 end_h_char: .ascii "H"
 .balign 4
 
+@aqui axel
+.global combinar_buffer              @Exporta el símbolo combinar_buffer para enlazarlo con C++
+.type combinar_buffer, %function       @Marca combinar_buffer como función ejecutable en ELF/GAS
+@r0 = st (EstadoRender*)            @Recibe en r0 el puntero a la estructura EstadoRender
+combinar_buffer:                      @Etiqueta de inicio de la rutina
+    push {r4-r11, lr}            @Guarda en pila r4..r11 (callee-saved) y lr (dirección de retorno)
+
+    @--- PARTE 1: HUD (80 celdas -> filas 0 y 1 de finalBuf) ---
+    add r4, r0, #OFF_HUD             @r4 = dirección base de st->hud[0][0] (offset 24)
+    add r5, r0, #OFF_FINAL_BUF       @r5 = dirección base de st->finalBuf[0][0] (offset 104)
+    mov r6, #0                  @r6 = índice i = 0 (recorre las celdas del HUD)
+    mov r7, #80             @r7 = límite 80 celdas (2 filas * 40 columnas)
+
+hud_loop:                     @Inicio del bucle para las 80 celdas del HUD
+    cmp r6, r7            @Compara el índice actual i con 80
+    bge hud_done               @Si i >= 80, termina el procesamiento del HUD y salta a hud_done
+
+    ldrb r8, [r4, r6]      @Lee el byte ch en hud[i] (r4 + r6)
+
+    cmp r8, #0               @Comprueba si la celda del HUD está en 0 (sin inicializar)
+    moveq r8, #32         @Si ch == 0, lo convierte en espacio ASCII (32 = ' ')
+
+    cmp r8, #1           @Comprueba si ch == 1 (código de corazón lleno en HUD)
+    bne check_corazon_perdido       @Si no es 1, pasa a revisar si es corazón perdido
+    mov r1, #GLYPH_HEART          @Asigna glifo de corazón (índice de tabla_glifos)
+    mov r2, #COLOR_RED        @Asigna color rojo para corazón lleno
+    b pack_hud               @Salta a empaquetar glifo y color en uint16_t
+
+check_corazon_perdido:            @Comprueba si la celda representa un corazón perdido
+    cmp r8, #126         @Compara ch con '~' (126), marcador de vida perdida
+    bne hud_ascii               @Si no es '~', se trata como carácter ASCII normal
+    mov r1, #GLYPH_HEART           @Usa el mismo glifo de corazón para corazón perdido
+    mov r2, #COLOR_HEART_LOST         @Usa el color gris oscuro definido para corazón perdido
+    b pack_hud          @Salta a empaquetar glifo y color en uint16_t
+
+hud_ascii:                @Caso general: carácter ASCII normal del HUD
+    mov r1, r8                @El byte bajo/glifo es el propio código ASCII en r8
+    mov r2, #COLOR_RESET             @Usa color por defecto / reset (0)
+
+pack_hud:             @Empaqueta glifo (r1) y color (r2) en un valor de 16 bits
+    orr r3, r1, r2, lsl #8               @r3 = (color << 8) | glifo (color en byte alto, glifo en bajo)
+    add r12, r5, r6, lsl #1             @r12 = dirección de finalBuf[i] (r5 + i*2), strh no admite lsl
+    strh r3, [r12]                  @Escribe el halfword (2 bytes) en finalBuf[i]
+
+    add r6, r6, #1               @Incrementa el índice del HUD: i++
+    b hud_loop                @Repite el bucle del HUD
+
+hud_done:               @Fin del bucle del HUD; comienza el bucle del mapa
+    @PARTE 2: MAPA + ENTIDADES (800 celdas -> filas 2..21 de finalBuf)
+    ldr r4, [r0, #OFF_MAPA]       @Carga en r4 el puntero st->mapa (offset 0)
+    ldr r5, [r0, #OFF_ENTIDADES]        @Carga en r5 el puntero st->entidades (offset 4)
+    ldr r6, [r0, #OFF_GLIFOS_PARED]         @Carga en r6 el puntero st->glifosPared (offset 8)
+    add r7, r0, #OFF_FINAL_BUF          @r7 = dirección base de st->finalBuf[0][0]
+    add r7, r7, #160         @Avanza 160 bytes (80 celdas * 2 bytes) -> finalBuf[2][0]
+
+    ldrb r9, [r0, #OFF_JUGADOR_HERIDO]     @Carga en r9 el flag jugadorHerido (offset 3627)
+    ldr r10, =tabla_combinar_celdas      @Carga en r10 la dirección base de tabla_combinar_celdas
+
+    mov r8, #0              @r8 = índice lineal idx = 0 (0..799)
+    mov r11, #800           @r11 = total de celdas del mapa (20 filas * 40 cols = 800)
+
+map_loop:                   @Inicio del bucle para las 800 celdas del mapa
+    cmp r8, r11                @Compara idx con 800
+    bge map_done              @Si idx >= 800, termina el recorrido del mapa
+
+    ldrb r1, [r5, r8]          @Lee entidades[idx] en r1
+    cmp r1, #CELL_EMPTY           @Comprueba si hay entidad (distinta de CELL_EMPTY = 0)
+    ldrbeq r1, [r4, r8]       @Si entidades[idx] es vacío, toma mapa[idx] como celda activa
+
+    @Limitar por seguridad si el valor excede CELL_WHIP_V (17)
+    cmp r1, #CELL_WHIP_V        @Compara el tipo de celda con el máximo enum válido (17)
+    movhi r1, #CELL_EMPTY      @Si es mayor (inválido/corrupto), lo fuerza a CELL_EMPTY
+
+    @Cada entrada de tabla_combinar_celdas ocupa 2 bytes: [glifo, color]
+    add r12, r10, r1, lsl #1           @r12 = &tabla_combinar_celdas[tipo * 2]
+    ldrb r2, [r12]              @r2 = glifo por defecto desde la tabla (byte 0)
+    ldrb r3, [r12, #1]           @r3 = color por defecto desde la tabla (byte 1)
+
+    @Caso especial 1: pared usa su glifo individual en glifosPared[idx]
+    cmp r1, #CELL_WALL        @Comprueba si la celda combinada es una pared
+    ldrbeq r2, [r6, r8]          @Si es pared, reemplaza el glifo por glifosPared[idx]
+
+    @Caso especial 2: jugador herido cambia de color
+    cmp r1, #CELL_PLAYER         @Comprueba si la celda combinada es el jugador
+    bne write_map_cell           @Si no es el jugador, pasa directo a escribir la celda
+    cmp r9, #0                 @Comprueba si jugadorHerido != 0
+    movne r3, #COLOR_PLAYER_HURT    @Si está herido, cambia el color a COLOR_PLAYER_HURT
+
+write_map_cell:            @Empaqueta y escribe la celda resultante en finalBuf[2+r][c]
+    orr r12, r2, r3, lsl #8         @r12 = (color << 8) | glifo (uint16_t)
+    add r1, r7, r8, lsl #1        @r1 = dirección de finalBuf[2+r][c] (r7 + idx*2), strh no admite lsl
+    strh r12, [r1]             @Guarda los 2 bytes en finalBuf[2 + r][c]
+
+    add r8, r8, #1        @Incrementa el índice lineal del mapa: idx++
+    b map_loop                @Repite el bucle del mapa
+
+map_done:                   @Fin de combinar_buffer
+    pop {r4-r11, lr}         @Restaura registros preservados y la dirección de retorno lr
+    bx lr           @Regresa al llamador en C++
+
+.ltorg                  @Pool de literales aquí, cerca del ldr r10, =tabla_combinar_celdas
+
+@Tabla de 18 entradas (CellType 0..17): byte 0 = glifo, byte 1 = color
+.balign 4                      @Alinea a 4 bytes antes de colocar datos
+tabla_combinar_celdas:                     @Tabla de consulta rápida indexada por CellType (0..17)
+    .byte GLYPH_SPACE,   COLOR_RESET        @Entrada 0: CELL_EMPTY -> espacio, sin color especial
+    .byte GLYPH_WALL_H,  COLOR_WALL_MAIN    @Entrada 1: CELL_WALL -> glifo base pared, color de pared
+    .byte GLYPH_DIAMOND, COLOR_DIAMOND      @Entrada 2: CELL_DIAMOND -> glifo diamante, color diamante
+    .byte GLYPH_ROCK,    COLOR_ROCK         @Entrada 3: CELL_ROCK -> glifo roca, color roca
+    .byte GLYPH_PLAYER,  COLOR_PLAYER_OK    @Entrada 4: CELL_PLAYER -> glifo jugador, color normal
+    .byte GLYPH_EXIT,    COLOR_EXIT         @Entrada 5: CELL_EXIT -> glifo salida, color salida
+    .byte GLYPH_ENEMY,   COLOR_ENEMY_H      @Entrada 6: CELL_ENEMY -> glifo enemigo, color verde
+    .byte GLYPH_ENEMY,   COLOR_ENEMY_H      @Entrada 7: CELL_ENEMY_H -> glifo enemigo, color verde
+    .byte GLYPH_ENEMY,   COLOR_ENEMY_V      @Entrada 8: CELL_ENEMY_V -> glifo enemigo, color rojo
+    .byte GLYPH_BUTTON,  COLOR_RED          @Entrada 9: CELL_BUTTON -> glifo botón, color rojo
+    .byte GLYPH_BUTTON,  COLOR_GREEN        @Entrada 10: CELL_BUTTON_G -> glifo botón, color verde
+    .byte GLYPH_BUTTON,  COLOR_BLUE         @Entrada 11: CELL_BUTTON_B -> glifo botón, color azul
+    .byte GLYPH_DOOR,    COLOR_RED          @Entrada 12: CELL_DOOR -> glifo puerta, color rojo
+    .byte GLYPH_DOOR,    COLOR_GREEN        @Entrada 13: CELL_DOOR_G -> glifo puerta, color verde
+    .byte GLYPH_DOOR,    COLOR_BLUE         @Entrada 14: CELL_DOOR_B -> glifo puerta, color azul
+    .byte GLYPH_BUSH,    COLOR_BUSH         @Entrada 15: CELL_BUSH -> glifo arbusto, color arbusto
+    .byte GLYPH_WHIP_H,  COLOR_WHIP         @Entrada 16: CELL_WHIP_H -> glifo látigo horizontal, color látigo
+    .byte GLYPH_WHIP_V,  COLOR_WHIP         @Entrada 17: CELL_WHIP_V -> glifo látigo vertical, color látigo
+.balign 4                                   @Deja el final alineado a 4 bytes
+
 .global render_diferencial
 .type render_diferencial, %function
 @r0 = puntero EstadoRender, cada final_buf y previo_buf = 2 bytes
@@ -321,7 +447,7 @@ end_h_char: .ascii "H"
 @cada entrada de las tablas son 8 bytes
 
 render_diferencial:
-    push{r4-r11, ;r}
+    push {r4-r11, lr}               @guarda registros y direccion de retorno
     sub sp, sp, #16                 @[sp] = arg5, [sp, #4] = glyph_index
                                     @[sp, #8] = color_indx
     mov r4, r0 @r4 = st, r5 = dst, r6 = len actual, r7 = cap
@@ -354,13 +480,15 @@ diff_loop:
     cmp r10, r11
     bge diff_done
 
-    ldrh r0, [r8, r10, lsl #1] @celda actual
-    ldrh r1, [r9, r10, lsl #1] @celda previa
+    add r12, r8, r10, lsl #1        @r12 = direccion de finalBuf[idx], ldrh no admite lsl
+    ldrh r0, [r12] @celda actual
+    add r12, r9, r10, lsl #1        @r12 = direccion de previoBuf[idx]
+    ldrh r1, [r12] @celda previa
 
     cmp r0, r1
     beq diff_next
     @Update el previo_buff con la celda nueva
-    strh r0, [r9, r10, lsl#1]
+    strh r0, [r12]                  @guarda la celda nueva en previoBuf
     
     @separa glyph_ind y color_ind en el marco local
     and r2, r0, #0xFF
@@ -402,10 +530,18 @@ diff_loop:
     @3) Anexar el glifo: tabla_glifos + glyph_idx*8
 
     ldr r12, [sp, #4]
+    cmp r12, #32                    @indices menores a 32 salen de tabla_glifos
+    bhs glifo_ascii                 @de 32 en adelante es un caracter ASCII del HUD
     ldr r1, =tabla_glifos
     add r1, r1, r12, lsl #3
     ldr r3, [r1]
     ldr r0, [r1, #4]
+    b glifo_anexar                  @salta a anexar el glifo de la tabla
+glifo_ascii:
+    strb r12, [sp, #12]             @guarda el caracter en el espacio libre del marco
+    add r3, sp, #12                 @src = direccion del caracter
+    mov r0, #1                      @srcLen = 1
+glifo_anexar:
     str r0, [sp]
 
     mov r0, r5
@@ -440,9 +576,11 @@ diff_done:
 .equ PANEL_COL, (MARGEN_IZQ + MAP_WIDTH + 4)
 .equ SPRITE_W, 9
 .equ SPRITE_H, 14
+.equ PUNTOS_GEMA, 10                @puntos por gema, igual que puntosGema en Constantes.h
+.equ PUNTOS_ENEMIGO, 20             @puntos por eliminar enemigo
 
 .global render_panel_lateral
-.type render_panel_lateral
+.type render_panel_lateral, %function
 
 render_panel_lateral:
     push {r4-r11, lr}
@@ -487,7 +625,7 @@ render_panel_lateral:
     bl anexar
     mov r6, r0
 
-    ldr r1, =table_colores
+    ldr r1, =tabla_colores          @nombre corregido de la tabla de colores
     add r1, r1, #(COLOR_RESET * 8)
     ldr r3, [r1]
     ldr r0, [r1, #4]
@@ -507,7 +645,7 @@ bucle_controles:
     bge fin_controles
 
     add r3, r8, #MARGEN_SUP
-    add r8, r8 #1
+    add r8, r8, #1                  @faltaba la coma
     mov r0, #PANEL_COL
     str r0, [sp]
     mov r0, r5
@@ -539,11 +677,11 @@ bucle_controles:
     mov r6, r0
 
     @reset ANSI
-    ldr r1, =table_colores
+    ldr r1, =tabla_colores          @nombre corregido de la tabla de colores
     add r1, r1, #(COLOR_RESET * 8)
     ldr r3, [r1]
     ldr r0, [r1, #4]
-    dtr r0, [sp]
+    str r0, [sp]                    @era dtr
     mov r0, r5
     mov r1, r6
     mov r2, r7
@@ -555,7 +693,7 @@ bucle_controles:
     ldr r0, [r9, #12]
     ldr r0, [r0]
     str r0, [sp]
-    mor r0, r5
+    mov r0, r5                      @era mor
     mov r1, r6
     mov r2, r7
     bl anexar
@@ -582,7 +720,7 @@ fin_controles:
     ldr r3, =p_col_titulo
     ldr r0, =p_col_titulo_len
     ldr r0, [r0]
-    str r9, [sp]
+    str r0, [sp]                    @el largo va en r0, no en r9
     mov r0, r5
     mov r1, r6
     mov r2, r7
@@ -592,7 +730,7 @@ fin_controles:
     ldr r3, =p_txt_puntos
     ldr r0, =p_txt_puntos_len
     ldr r0, [r0]
-    str r9, [sp]
+    str r0, [sp]                    @el largo va en r0, no en r9
     mov r0, r5
     mov r1, r6
     mov r2, r7
@@ -663,8 +801,7 @@ fin_controles:
     mov r6, r0
 
     add r0, sp, #4
-    ldr r1, =puntosGema
-    ldr r1, [r1]
+    mov r1, #PUNTOS_GEMA            @valor por constante, puntosGema de C++ no se enlaza
     bl numeroATexto
     str r0, [sp]
     add r3, sp, #4
@@ -706,8 +843,7 @@ fin_controles:
     mov r6, r0
 
     add r0, sp, #4
-    ldr r1, =puntosEnemigo
-    ldr r1, [r1]
+    mov r1, #PUNTOS_ENEMIGO         @valor por constante, puntosEnemigo no existia
     bl numeroATexto
     str r0, [sp]
     add r3, sp, #4
@@ -785,7 +921,7 @@ spirte_col_loop:
     bge sprite_col_done
 
     ldrb r0, [r11, r10]
-    cmo r0, #'.'
+    cmp r0, #'.'                    @era cmo
     beq pixel_vacio
 
     ldr r1, =mapa_colores_sprite
@@ -857,4 +993,4 @@ fin_panel:
     pop {r4-r11, lr}
     bx lr
 
-
+.ltorg                              
