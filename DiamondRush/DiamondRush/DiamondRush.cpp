@@ -25,7 +25,7 @@ using namespace std;
 using namespace std::chrono;
 
 const int TOTAL_NIVELES = 3;
-const bool MODO_DEV = true;   // true = teclas 1, 2 y 3 saltan de nivel; PONERLO en false antes de entregar
+const bool MODO_DEV = false;   // true = teclas 1, 2 y 3 saltan de nivel; PONERLO en false antes de entregar
 
 int main() {
 #ifdef _WIN32
@@ -161,7 +161,7 @@ int main() {
     }
 
     if (MODO_BENCHMARK) {
-        benchmark.startBench(false);
+        benchmark.startBench(true);   // true = sin sleeps y sin imprimir en pantalla (movimientos automáticos)
         game.reset();
         liberarNiveles();
         construirNivel(1);
@@ -407,6 +407,8 @@ int main() {
                 // Se guarda la posición para que no reaparezca al reiniciar con R
                 gemasPorNivel[numeroNivel].push_back({ fisica->getFilaJugador(), fisica->getColJugador() });
             }
+            // En benchmark el personaje se mueve solo: que no muera para que la medición no se interrumpa
+            if (benchmark.estaOn()) game.curar(100);
             // 3c. Enemigos aplastados por rocas: +30 cada uno
             if (resultado.enemigosMuertos > 0) {
                 game.addScore(resultado.enemigosMuertos * puntosEnemigo);
@@ -458,10 +460,9 @@ int main() {
 
             // 7. Renderizado diferencial
             double tRender = medirT([&]() {
+                render->setSilencio(benchmark.estaSilencio());   // en benchmark hace todo el trabajo pero no imprime
                 render->combineBuffers();
-                if (!benchmark.estaSilencio()) {
-                    render->renderDifferential();
-                }
+                render->renderDifferential();
                 });
             benchmark.registerRender(tRender);
             benchmark.endFrame();

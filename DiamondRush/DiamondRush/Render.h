@@ -5,6 +5,10 @@
 #include "Constantes.h"
 #include "Tipos.h"
 #include "Fisica.h"
+#include <vector>      // para el buffer de salida del ensamblador
+#include <cstdint>
+#include <cstring>
+#include "RenderGas.h"   // define USAR_ARM_RENDER (1 en Raspberry Pi, 0 en el resto)
 
 using std::string;
 using std::cout;
@@ -30,6 +34,17 @@ private:
     bool puertasAbiertas[3] = { false, false, false };   // 0 = rojo, 1 = verde, 2 = azul
 
     bool panelPendiente = true;   // true = hay que dibujar el panel de controles en el siguiente frame
+
+    // Apoyo para el render en ensamblador (solo se compila si USAR_ARM_RENDER = 1)
+    bool silencioSalida = false;   // true = hace todo el trabajo del render pero no imprime (modo benchmark)
+#if USAR_ARM_RENDER
+    static const int TAM_SALIDA = 65536;   // buffer de texto ANSI (un redibujado completo ocupa ~45 KB)
+    static_assert(sizeof(CellType) == 1, "CellType debe ocupar 1 byte (enum class CellType : uint8_t)");
+    Matrix<uint8_t> glifosPared;           // por pared: glifo (bits 0-4) + variante de color del moho (bits 5-6)
+    std::vector<char> bufferSalida;        // aquí escribe el ensamblador el texto ANSI
+    EstadoRender estado;                   // finalBuf/previoBuf, flags... (lo que lee el ensamblador)
+    bool glifosListos = false;             // las paredes no cambian después de construir el nivel: se convierten una vez
+#endif
 
     // Escribe una línea del panel a la derecha del mapa (fila 1 = primera fila de la pantalla de juego)
     string lineaPanel(int fila, const string& texto) {
@@ -212,6 +227,50 @@ private:
         }
     }
 
+#if USAR_ARM_RENDER
+    // HUD.h escribe un string por celda; el ensamblador espera un byte
+    // (1 = corazón lleno, 126 '~' = corazón perdido, 32..125 = ASCII normal)
+    static uint8_t byteHud(const string& s) {
+        if (s.empty()) return 32;
+        if (s == CHAR_HEART) return 1;
+        if (s == "~") return 126;
+        unsigned char b = (unsigned char)s[0];
+        return (b >= 32 && b < 126) ? (uint8_t)b : (uint8_t)32;
+    }
+
+    // Índice del glifo de pared en tabla_glifos (debe coincidir con GLYPH_WALL_* de Render_equ.inc)
+    static int indiceGlifoPared(const string& g) {
+        if (g == "\xE2\x95\x91") return 13;   // ║
+        if (g == "\xE2\x95\x94") return 14;   // ╔
+        if (g == "\xE2\x95\x97") return 15;   // ╗
+        if (g == "\xE2\x95\x9A") return 16;   // ╚
+        if (g == "\xE2\x95\x9D") return 17;   // ╝
+        if (g == "\xE2\x95\xA6") return 18;   // ╦
+        if (g == "\xE2\x95\xA9") return 19;   // ╩
+        if (g == "\xE2\x95\xA0") return 20;   // ╠
+        if (g == "\xE2\x95\xA3") return 21;   // ╣
+        if (g == "\xE2\x95\xAC") return 22;   // ╬
+        if (g == "\xE2\x96\xA9") return 23;   // ▩
+        if (g == "#") return 24;
+        return 12;                              // ═ y cualquier otro
+    }
+
+    // Convierte las paredes a bytes. El moho se saca de colorPared (la misma función de C++),
+    // así los dos caminos usan exactamente la misma lógica.
+    void sincronizarGlifos() {
+        for (int r = 0; r < wallGlyphBuffer.getRows(); r++) {
+            for (int c = 0; c < wallGlyphBuffer.getColumns(); c++) {
+                string col = colorPared(r, c);
+                int variante = 0;                                   // café normal
+                if (col == "\033[48;5;58m\033[38;5;22m") variante = 1;   // verde pantanoso
+                else if (col != ANSI_WALL) variante = 2;                  // verde claro
+                glifosPared.setValue(r, c, (uint8_t)(indiceGlifoPared(wallGlyphBuffer.getValue(r, c)) | (variante << 5)));
+            }
+        }
+        glifosListos = true;
+    }
+#endif
+
 public:
     Render(int rows, int cols)
         : mapBuffer(rows, cols),
@@ -219,7 +278,12 @@ public:
         hudBuffer(2, cols),
         finalBuffer(rows + 2, cols),
         previousFrame(rows + 2, cols),
-        wallGlyphBuffer(rows, cols) {
+        wallGlyphBuffer(rows, cols)
+#if USAR_ARM_RENDER
+        , glifosPared(rows, cols),
+        bufferSalida(TAM_SALIDA)
+#endif
+    {
 
         mapBuffer.setAll(CellType::EMPTY);
         entitiesBuffer.setAll(CellType::EMPTY);
@@ -227,12 +291,28 @@ public:
         finalBuffer.setAll({ CHAR_EMPTY, ANSI_RESET });
         previousFrame.setAll({ CHAR_EMPTY, ANSI_RESET });
         wallGlyphBuffer.setAll(WALL_H);
+#if USAR_ARM_RENDER
+        // Le entrega al ensamblador los punteros a los buffers
+        glifosPared.setAll(12);   // GLYPH_WALL_H
+        std::memset(&estado, 0, sizeof(estado));
+        render_init(&estado,
+            reinterpret_cast<const uint8_t*>(mapBuffer.data()),
+            reinterpret_cast<const uint8_t*>(entitiesBuffer.data()),
+            glifosPared.data(),
+            bufferSalida.data(),
+            (int)bufferSalida.size());
+#endif
     }
+
+    // El ensamblador guarda punteros a los buffers, por eso un Render no se puede copiar
+    Render(const Render&) = delete;
+    Render& operator=(const Render&) = delete;
 
     Matrix<CellType>& getMapBuffer() { return mapBuffer; }
     Matrix<CellType>& getEntitiesBuffer() { return entitiesBuffer; }
     Matrix<string>& getHUDBuffer() { return hudBuffer; }
     Matrix<string>& getWallGlyphBuffer() { return wallGlyphBuffer; }
+    void setSilencio(bool silencio) { silencioSalida = silencio; }   // true = no imprime (benchmark)
     void setJugadorHerido(bool herido) { jugadorHerido = herido; }
     void setPuertaAbierta(int color, bool abierta) {
         if (color >= 0 && color < 3) puertasAbiertas[color] = abierta;
@@ -242,9 +322,25 @@ public:
     void forceFullRedraw() {
         previousFrame.setAll({ "\x01", "" });   // valor imposible: todo se considera distinto
         panelPendiente = true;                  // y se vuelve a dibujar el panel
+#if USAR_ARM_RENDER
+        render_force_full_redraw(&estado);      // el ensamblador tiene su propio previoBuf
+#endif
     }
 
     void combineBuffers() {
+#if USAR_ARM_RENDER
+        // Camino de ensamblador (combinar_buffer en Render_funciones.s)
+        if (!glifosListos) sincronizarGlifos();
+        render_set_jugador_herido(&estado, jugadorHerido ? 1 : 0);
+        for (int i = 0; i < 3; i++) render_set_puerta_abierta(&estado, i, puertasAbiertas[i] ? 1 : 0);
+        for (int r = 0; r < 2; r++) {
+            for (int c = 0; c < hudBuffer.getColumns() && c < 40; c++) {
+                estado.hud[r][c] = byteHud(hudBuffer.getValue(r, c));
+            }
+        }
+        combinar_buffer(&estado);
+        return;
+#endif
         for (int r = 0; r < mapBuffer.getRows(); r++) {
             for (int c = 0; c < mapBuffer.getColumns(); c++) {
                 CellType entity = entitiesBuffer.getValue(r, c);
@@ -286,6 +382,17 @@ public:
     }
 
     void renderDifferential() {
+#if USAR_ARM_RENDER
+        // Camino de ensamblador (render_diferencial en Render_funciones.s)
+        estado.lenSalida = 0;
+        render_diferencial(&estado);
+        if (!silencioSalida && estado.lenSalida > 0) {
+            cout.write(estado.salida, estado.lenSalida);
+            cout << flush;
+        }
+        estado.lenSalida = 0;
+        return;
+#endif
         string output = "";
         if (panelPendiente) {
             output += panelTexto();
@@ -306,6 +413,6 @@ public:
                 }
             }
         }
-        cout << output << flush;
+        if (!silencioSalida) cout << output << flush;   // en benchmark no imprime
     }
 };

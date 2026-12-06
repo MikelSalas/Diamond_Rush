@@ -140,6 +140,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="DiamondRush.cpp" />
+    <ClCompile Include="test_render.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Benchmark.h" />
@@ -153,6 +154,7 @@
     <ClInclude Include="Pantallas.h" />
     <ClInclude Include="Puntajes.h" />
     <ClInclude Include="Render.h" />
+    <ClInclude Include="RenderGas.h" />
     <ClInclude Include="Terminal.h" />
     <ClInclude Include="Tipos.h" />
   </ItemGroup>

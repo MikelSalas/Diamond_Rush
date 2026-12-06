@@ -1,8 +1,9 @@
 #pragma once
+#include <cstdint>   // para uint8_t
 // Contiene las estructuras principales del juego
 
-enum class CellType {
-    EMPTY = 0,  
+enum class CellType : uint8_t {   // el ensamblador lee 1 byte por celda
+    EMPTY = 0,
     WALL,       // Pared fija (╔ ═ ║ ╬ etc.), no se puede atravesar
     DIAMOND,    // Diamante/gema : el jugador lo recoge y suma puntos
     ROCK,       // Roca : cae por gravedad y se puede empujar
