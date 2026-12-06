@@ -18,6 +18,9 @@
     <ClCompile Include="DiamondRush.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="test_render.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Matrix.h">
@@ -54,6 +57,12 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="Puntajes.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Benchmark.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="RenderGas.h">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>
