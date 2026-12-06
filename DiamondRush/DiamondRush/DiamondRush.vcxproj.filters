@@ -21,9 +21,6 @@
     <ClCompile Include="DiamondRush.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="test_render.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Matrix.h">
