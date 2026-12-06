@@ -293,6 +293,60 @@ int main() {
                     }
                     tecla = terminal.obtenerSiguiente();
                 }
+                else {
+                    terminal.pollInputs();
+                    int tecla = terminal.obtenerSiguiente();
+                    terminal.limpiarBuffer();   // evita que se acumulen teclas y el personaje siga moviéndose
+
+                    if (tecla != 0) {
+                        // Atajo de desarrollo: las teclas 1, 2 y 3 saltan directo a ese nivel
+                        if (MODO_DEV && tecla >= '1' && tecla <= '0' + TOTAL_NIVELES) {
+                            int destino = tecla - '0';
+                            if (fisicas[destino] == nullptr) construirNivel(destino);
+                            cambiarANivel(destino);
+                            return;
+                        }
+                        movimiento = keyMap.getMov(tecla);
+
+                        if (movimiento == Mov::PAUSE) {
+                            game.pausar();
+                            estadoActual = GameState::PAUSE;
+                            movimiento = Mov::VACIA;
+                            return;
+                        }
+                        else if (movimiento == Mov::EXIT) {
+                            ejecutandoJuego = false;
+                            movimiento = Mov::VACIA;
+                            return;
+                        }
+                        // Reiniciar el nivel actual con la tecla R
+                        else if (movimiento == Mov::RESTART) {
+                            vector<pair<int, int>> gemas = gemasPorNivel[numeroNivel];   // copia, porque construirNivel limpia la lista
+                            construirNivel(numeroNivel);
+                            gemasPorNivel[numeroNivel] = gemas;
+
+                            // Borrar las gemas que el jugador ya había agarrado en este nivel
+                            for (const auto& gema : gemas) {
+                                renders[numeroNivel]->getEntitiesBuffer().setValue(gema.first, gema.second, CellType::EMPTY);
+                            }
+                            cambiarANivel(numeroNivel);
+                            movimiento = Mov::VACIA;
+                            return;
+                        }
+                    }
+                }
+            });
+            benchmark.registerInput(tInput);
+            if (!ejecutandoJuego || estadoActual != GameState::PLAYING) {
+                benchmark.endFrame();
+                continue;
+            }
+            // 1. Motor de física
+            ResultadoTick resultado;
+            double tFisica = medirT([&]() {
+                resultado = fisica->actualizar(movimiento);
+                });
+            benchmark.registerFisica(tFisica);
 
                 if (enNombre) {
                     ticksAnimacion++;
