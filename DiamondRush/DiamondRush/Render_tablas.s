@@ -33,6 +33,7 @@ tabla_glifos:
     .word s_wall_xj, s_wall_xj_len
     .word s_wall_shade, s_wall_shade_len
     .word s_wall_hash, s_wall_hash_len
+    .word s_door_open, s_door_open_len
 
 @tabla de colores y codigos ansii, guardando uno a la par de la direccion
 tabla_colores:
@@ -76,8 +77,11 @@ s_enemy_len = . - s_enemy
 s_button: .ascii "o"
 s_button_len = . - s_button
 
-s_door: .ascii "H"
+s_door: .ascii "▓"
 s_door_len = . - s_door
+
+s_door_open: .ascii "░"
+s_door_open_len = . - s_door_open
 
 s_bush: .ascii "₪"
 s_bush_len = . - s_bush
@@ -139,19 +143,19 @@ c_reset_len = . - c_reset
 c_wall_main: .ascii "\x1b[48;5;137m\x1b[37m"
 c_wall_main_len = . - c_wall_main
 
-c_wall_alt1: .ascii "\x1b[48;5;94m\x1b[37m"
+c_wall_alt1: .ascii "\x1b[48;5;58m\x1b[38;5;22m"
 c_wall_alt1_len = . - c_wall_alt1
 
-c_wall_alt2: .ascii "\x1b[48;5;180m\x1b[30m"
+c_wall_alt2: .ascii "\x1b[48;5;64m\x1b[38;5;22m"
 c_wall_alt2_len = . - c_wall_alt2
 
 c_diamond: .ascii "\x1b[95m"
 c_diamond_len = . - c_diamond
 
-c_rock: .ascii "\x1b[37m"
+c_rock: .ascii "\x1b[38;5;245m"
 c_rock_len = . - c_rock
 
-c_player_ok: .ascii "\x1b[93m"
+c_player_ok: .ascii "\x1b[38;5;223m"
 c_player_ok_len = . - c_player_ok
 
 c_player_hurt: .ascii "\x1b[91m"
@@ -178,7 +182,7 @@ c_blue_len = . - c_blue
 c_bush: .ascii "\x1b[92m"
 c_bush_len = . - c_bush
 
-c_whip: .ascii "\x1b[97m"
+c_whip: .ascii "\x1b[38;5;130m"
 c_whip_len = . - c_whip
 
 c_heart_lost:.ascii "\x1b[38;5;240m"
@@ -222,10 +226,10 @@ p_txt_controles: .ascii "CONTROLES"
 .balign 4
 p_txt_controles_len: .word 9
 
-t_k1: .ascii "WASD / FLECHAS"
+t_k1: .ascii "WASD / Flechas"
 .balign 4
 t_k1_len:   .word 14
-t_d1:   .ascii "  MOVER"                       @descripcion alineada a la columna 16, igual que Render.h
+t_d1:   .ascii "  Mover"                       @descripcion alineada a la columna 16, igual que Render.h
 t_d1_len_val = . - t_d1                        @largo calculado del texto
 .balign 4
 t_d1_len:   .word t_d1_len_val
@@ -233,14 +237,14 @@ t_d1_len:   .word t_d1_len_val
 t_k2: .ascii "E"
 .balign 4
 t_k2_len:   .word 1
-t_d2: .ascii "               LATIGO"           @estaba repetida como t_d1, ahora t_d2 y alineada
+t_d2: .ascii "               Latigo"           @estaba repetida como t_d1, ahora t_d2 y alineada
 t_d2_len_val = . - t_d2                        @largo calculado del texto
 .balign 4
 t_d2_len:   .word t_d2_len_val
 t_k3:   .ascii "P"                           @mayuscula como en Render.h
 .balign 4
 t_k3_len:   .word 1
-t_d3:   .ascii "               PAUSA"            @descripcion alineada a la columna 16
+t_d3:   .ascii "               Pausa"            @descripcion alineada a la columna 16
 t_d3_len_val = . - t_d3                        @largo calculado del texto
 .balign 4
 t_d3_len:   .word t_d3_len_val
@@ -248,7 +252,7 @@ t_d3_len:   .word t_d3_len_val
 t_k4: .ascii "R"
 .balign 4
 t_k4_len: .word 1
-t_d4: .ascii "               REINICIAR NIVEL"  @descripcion alineada a la columna 16
+t_d4: .ascii "               Reiniciar nivel"  @descripcion alineada a la columna 16
 t_d4_len_val = . - t_d4                        @largo calculado del texto
 .balign 4
 t_d4_len:   .word t_d4_len_val
@@ -256,7 +260,7 @@ t_d4_len:   .word t_d4_len_val
 t_k5: .ascii "ESC"
 .balign 4
 t_k5_len:   .word 3
-t_d5:   .ascii "             SALIR"             @descripcion alineada a la columna 16
+t_d5:   .ascii "             Salir"             @descripcion alineada a la columna 16
 t_d5_len_val = . - t_d5                        @largo calculado del texto
 .balign 4
 t_d5_len:   .word t_d5_len_val
@@ -272,7 +276,7 @@ p_txt_puntos:   .ascii "PUNTOS"
 .balign 4
 p_txt_puntos_len: .word 6
 
-p_sym_gema: .ascii "◆"
+p_sym_gema: .ascii "♦"
 p_sym_gema_len_val = . - p_sym_gema
 .balign 4
 p_sym_gema_len: .word p_sym_gema_len_val      
@@ -281,14 +285,14 @@ p_txt_eq_mas:   .ascii " = +"
 .balign 4
 p_txt_eq_mas_len: .word 4
 
-p_txt_pts_suf: .ascii " PUNTOS"               
+p_txt_pts_suf: .ascii " puntos"               
 .balign 4
 p_txt_pts_suf_len:  .word 7
 
-p_txt_elim_ene: .ascii "ELIMINAR ENEMIGO = +"
+p_txt_elim_ene: .ascii "Eliminar enemigo = +"
 .balign 4
 p_txt_elim_ene_len: .word 20                  
-p_txt_tiempo_pts: .ascii "TIEMPO SOBRANTE = +5 pts/seg"
+p_txt_tiempo_pts: .ascii "Tiempo sobrante = +5 pts/seg"
 .balign 4
 p_txt_tiempo_pts_len: .word 28
 

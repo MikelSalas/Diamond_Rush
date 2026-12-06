@@ -384,8 +384,8 @@ map_loop:                   @Inicio del bucle para las 800 celdas del mapa
     cmp r1, #CELL_EMPTY           @Comprueba si hay entidad (distinta de CELL_EMPTY = 0)
     ldrbeq r1, [r4, r8]       @Si entidades[idx] es vacío, toma mapa[idx] como celda activa
 
-    @Limitar por seguridad si el valor excede CELL_WHIP_V (17)
-    cmp r1, #CELL_WHIP_V        @Compara el tipo de celda con el máximo enum válido (17)
+    @Limitar por seguridad si el valor excede CELL_HEART (18)
+    cmp r1, #CELL_HEART        @Compara el tipo de celda con el máximo enum válido (18)
     movhi r1, #CELL_EMPTY      @Si es mayor (inválido/corrupto), lo fuerza a CELL_EMPTY
 
     @Cada entrada de tabla_combinar_celdas ocupa 2 bytes: [glifo, color]
@@ -396,6 +396,21 @@ map_loop:                   @Inicio del bucle para las 800 celdas del mapa
     @Caso especial 1: pared usa su glifo individual en glifosPared[idx]
     cmp r1, #CELL_WALL        @Comprueba si la celda combinada es una pared
     ldrbeq r2, [r6, r8]          @Si es pared, reemplaza el glifo por glifosPared[idx]
+    @moho: el byte trae el glifo en los bits 0-4 y la variante de color en los bits 5-6
+    lsreq r3, r2, #5             @r3 = variante (0 cafe, 1 moho pantano, 2 moho claro)
+    andeq r2, r2, #0x1F          @r2 = indice del glifo
+    addeq r3, r3, #COLOR_WALL_MAIN   @COLOR_WALL_MAIN, ALT1 y ALT2 son consecutivos (1, 2, 3)
+
+    @puertas (CELL_DOOR..CELL_DOOR_B = 12..14); si su color esta abierto cambia el glifo
+    sub r12, r1, #CELL_DOOR
+    cmp r12, #2
+    bhi no_es_puerta             @sin signo: cualquier tipo que no sea 12..14 salta
+    add r12, r0, r12             @r12 = st + indice de la puerta
+    ldrb r12, [r12, #OFF_PUERTA1]    @r12 = st->puertasAbiertas[indice]
+    cmp r12, #0
+    movne r2, #GLYPH_DOOR_OPEN
+    b write_map_cell
+no_es_puerta:
 
     @Caso especial 2: jugador herido cambia de color
     cmp r1, #CELL_PLAYER         @Comprueba si la celda combinada es el jugador
@@ -417,7 +432,7 @@ map_done:                   @Fin de combinar_buffer
 
 .ltorg                  @Pool de literales aquí, cerca del ldr r10, =tabla_combinar_celdas
 
-@Tabla de 18 entradas (CellType 0..17): byte 0 = glifo, byte 1 = color
+@Tabla de 19 entradas (CellType 0..18): byte 0 = glifo, byte 1 = color
 .balign 4                      @Alinea a 4 bytes antes de colocar datos
 tabla_combinar_celdas:                     @Tabla de consulta rápida indexada por CellType (0..17)
     .byte GLYPH_SPACE,   COLOR_RESET        @Entrada 0: CELL_EMPTY -> espacio, sin color especial
@@ -438,6 +453,7 @@ tabla_combinar_celdas:                     @Tabla de consulta rápida indexada p
     .byte GLYPH_BUSH,    COLOR_BUSH         @Entrada 15: CELL_BUSH -> glifo arbusto, color arbusto
     .byte GLYPH_WHIP_H,  COLOR_WHIP         @Entrada 16: CELL_WHIP_H -> glifo látigo horizontal, color látigo
     .byte GLYPH_WHIP_V,  COLOR_WHIP         @Entrada 17: CELL_WHIP_V -> glifo látigo vertical, color látigo
+    .byte GLYPH_HEART,   COLOR_RED          @Entrada 18: CELL_HEART -> glifo corazón, color rojo
 .balign 4                                   @Deja el final alineado a 4 bytes
 
 .global render_diferencial
@@ -579,7 +595,7 @@ diff_done:
 .equ SPRITE_W, 9
 .equ SPRITE_H, 14
 .equ PUNTOS_GEMA, 10                @puntos por gema, igual que puntosGema en Constantes.h
-.equ PUNTOS_ENEMIGO, 20             @puntos por eliminar enemigo
+.equ PUNTOS_ENEMIGO, 30             @puntos por eliminar enemigo
 
 .global render_panel_lateral
 .type render_panel_lateral, %function
